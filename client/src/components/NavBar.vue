@@ -74,6 +74,14 @@ function isActive(navName) {
   border: 1px solid var(--color-border);
 }
 
+@media (pointer: coarse) {
+  .nav-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 760px) {
   .nav-bar {
     position: static;

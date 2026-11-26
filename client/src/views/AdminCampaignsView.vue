@@ -347,6 +347,7 @@ load();
 
 <template>
   <div id="admin-campaigns-root">
+    <h1 class="visually-hidden">Manage campaigns</h1>
     <p v-if="state === 'unauthenticated'" class="subtitle">Log in to access the admin panel.</p>
     <p v-else-if="state === 'loading'" class="subtitle">Loading…</p>
     <p v-else-if="state === 'forbidden'" class="subtitle">Access denied — admins only.</p>

@@ -95,6 +95,12 @@ footer {
   opacity: 1;
 }
 
+@media (pointer: coarse) {
+  .discord-link-item {
+    min-height: 44px;
+  }
+}
+
 .developer-info {
   text-align: center;
   color: var(--color-text-faintest);

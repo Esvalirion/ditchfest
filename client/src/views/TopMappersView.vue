@@ -64,6 +64,7 @@ onMounted(load);
 
 <template>
   <div id="mappers-root">
+    <h1 class="visually-hidden">Top mappers</h1>
     <p v-if="state === 'loading'" class="subtitle">Loading…</p>
     <p v-else-if="state === 'error'" class="subtitle">Failed to load results. Try again later.</p>
     <p v-else-if="state === 'empty'" class="subtitle">No votes yet. Head to the Maps tab to get started.</p>

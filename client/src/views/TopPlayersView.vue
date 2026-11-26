@@ -125,6 +125,7 @@ onMounted(load);
 
 <template>
   <div id="players-root">
+    <h1 class="visually-hidden">Top players</h1>
     <p v-if="state === 'loading'" class="subtitle">Loading…</p>
     <p v-else-if="state === 'error'" class="subtitle">Failed to load players. Try again later.</p>
     <p v-else-if="state === 'pending'" class="subtitle">

@@ -8,5 +8,6 @@ import SignStudio from '../components/SignStudio.vue';
 </script>
 
 <template>
+  <h1 class="visually-hidden">Sign Studio</h1>
   <SignStudio />
 </template>

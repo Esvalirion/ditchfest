@@ -12,6 +12,7 @@ const {
 } = require('./services/og');
 const { injectAnalytics } = require('./services/analytics');
 const { robotsTxt, sitemapXml } = require('./services/seo');
+const { loadSpaRoutes } = require('./services/spaRoutes');
 
 const app = express();
 
@@ -92,49 +93,52 @@ if (SERVES_CLIENT) {
     },
   }));
 
+  // Which paths are real client pages (dist/routes.json, emitted from
+  // vue-router's table by client/vite.config.js). null for a build without
+  // the manifest: then every path keeps the old 200.
+  const matchSpaRoute = loadSpaRoutes(path.join(PUBLIC, 'routes.json'));
+
   // Rich previews (Discord/Telegram/Slack/Twitter). Crawlers don't run JS, so
   // a Vue SPA's <head> is empty for them — here we inject OG/Twitter meta tags
   // into index.html before serving. For /map/:mapUid, /mapper/:id and /maps the
-  // card varies (resolved from the DB, best-effort); every other route gets the
-  // default site card. The origin is derived per request so og:image/og:url are
+  // card varies (resolved from the DB); every other route gets the default
+  // site card. The origin is derived per request so og:image/og:url are
   // always absolute, which the OG spec requires and crawlers expect — important
   // because the app is mirrored across multiple domains.
+  //
+  // Status: a path vue-router doesn't know, and a /map or /mapper id the
+  // database doesn't know, get the same index.html with HTTP 404 — the SPA
+  // still boots and shows its own "not found" (NotFoundView, or the view's
+  // error state), but crawlers stop indexing junk URLs as real pages.
   app.get('*path', async (req, res) => {
     const origin = `${req.protocol}://${req.get('host')}`;
     const url = origin + req.originalUrl.split('?')[0];
+    const defaultCard = { title: SITE_NAME, description: SITE_DESCRIPTION, image: null, url, origin };
+    const route = matchSpaRoute ? matchSpaRoute(req.path) : { pattern: null, params: {} };
+    if (!route) {
+      return res.status(404).type('html').send(injectOg(INDEX_HTML, defaultCard));
+    }
     try {
-      const mapMatch = /^\/map\/([^/?#]+)/.exec(req.path);
-      const mapperMatch = /^\/mapper\/([^/?#]+)/.exec(req.path);
-
-      let data;
-      if (mapMatch) {
-        const og = await getMapForOg(decodeURIComponent(mapMatch[1]));
-        data = og
-          ? { ...og, url, origin }
-          : { title: SITE_NAME, description: SITE_DESCRIPTION, image: null, url, origin };
-      } else if (mapperMatch) {
-        const og = await getMapperForOg(decodeURIComponent(mapperMatch[1]));
-        data = og
-          ? { ...og, url, origin }
-          : { title: SITE_NAME, description: SITE_DESCRIPTION, image: null, url, origin };
-      } else if (req.path === '/maps') {
-        const og = await getMapsPageForOg();
-        data = og
-          ? { ...og, url, origin }
-          : { title: SITE_NAME, description: SITE_DESCRIPTION, image: null, url, origin };
-      } else {
-        // Every other route (home, /top-mappers, admin, …): default card.
-        // Routed through injectOg too so og:image/og:url are absolute
-        // (consistent with the per-link paths and the OG spec).
-        data = { title: SITE_NAME, description: SITE_DESCRIPTION, image: null, url, origin };
+      let og;
+      let isKnown = true;
+      if (route.pattern === '/map/:mapUid') {
+        og = await getMapForOg(route.params.mapUid);
+        isKnown = og !== null;
+      } else if (route.pattern === '/mapper/:id') {
+        og = await getMapperForOg(route.params.id);
+        isKnown = og !== null;
+      } else if (route.pattern === '/maps') {
+        og = await getMapsPageForOg();
       }
-      res.type('html').send(injectOg(INDEX_HTML, data));
+      // Every other route (home, /top-mappers, admin, …): default card.
+      // Routed through injectOg too so og:image/og:url are absolute.
+      const data = og ? { ...og, url, origin } : defaultCard;
+      res.status(isKnown ? 200 : 404).type('html').send(injectOg(INDEX_HTML, data));
     } catch (e) {
-      // Safety net: the per-id loaders already swallow DB errors via cached(),
-      // but if something unexpected throws in the async path, never hang the
-      // request — fall back to the plain SPA HTML so the page still loads.
+      // A DB error is not "missing": never 404 or hang on it — serve the page
+      // with the default card and let the SPA load its data itself.
       console.error('og injection failed', String(e));
-      res.type('html').send(INDEX_HTML);
+      res.type('html').send(injectOg(INDEX_HTML, defaultCard));
     }
   });
 }

@@ -7,9 +7,11 @@
 // trackmania.io/TMX calls — a crawler only needs a title and a thumbnail), and
 // inject the OG/Twitter meta tags into index.html.
 //
-// Everything here is best-effort: a DB hiccup or an unknown id degrades to the
-// default site-wide card, never to a 500. Crawlers re-fetch occasionally, so
-// the same link will pick up updated data on its own.
+// A null from the per-id loaders means "not in the database" — app.js turns
+// that into an HTTP 404. A DB error is different: it propagates (uncached) and
+// app.js falls back to the default card with a 200, so a DB hiccup never
+// reports a real page as missing. Crawlers re-fetch occasionally, so the same
+// link will pick up updated data on its own.
 const { pool } = require('../db');
 const { canon } = require('./links');
 const { getEditions } = require('./editions');
@@ -26,13 +28,7 @@ const cache = new Map(); // key -> { value, expires }
 async function cached(key, loader) {
   const hit = cache.get(key);
   if (hit && hit.expires > Date.now()) return hit.value;
-  let value;
-  try {
-    value = await loader();
-  } catch (e) {
-    console.error('og loader failed for', key, String(e));
-    return null; // degrade to the default card
-  }
+  const value = await loader(); // throws on DB errors — not cached
   cache.set(key, { value, expires: Date.now() + CACHE_TTL_MS });
   return value;
 }
@@ -85,8 +81,14 @@ async function getMapperForOg(accountId) {
     if (!ranked) {
       // Not in the mapper ranking: no maps credited. Still a valid account
       // page (a pure voter), just without mapper stats — generic card.
-      const name = await catalogName(identity);
-      if (!name) return null;
+      // /api/mapper answers for players and voters with no maps too, so any
+      // account the site has seen counts — only one the database never
+      // heard of is a 404.
+      const name = (await catalogName(identity)) ?? (await knownAccountName(members));
+      if (name === null) return null;
+      if (!name) {
+        return { title: SITE_NAME, description: SITE_DESCRIPTION, image: null };
+      }
       return {
         title: `${name} — Ditchfest`,
         description: `${name} on Ditchfest Signs`,
@@ -162,6 +164,34 @@ async function catalogName(accountId) {
     [accountId]
   );
   return rows[0]?.author_name || null;
+}
+
+/** For an account with no maps: its display name if the site has ever seen
+ *  it (records, votes, achievements, onboarding, links, admins), '' when seen
+ *  but nameless, null when the database doesn't know it at all. */
+async function knownAccountName(members) {
+  const ph = members.map((_, i) => `$${i + 1}`).join(', ');
+  const seenIn = (table, col = 'account_id') =>
+    `EXISTS (SELECT 1 FROM ${table} WHERE ${col} IN (${ph}))`;
+  const { rows } = await pool.query(
+    `SELECT (SELECT display_name FROM player_names
+               WHERE account_id IN (${ph}) AND display_name IS NOT NULL
+               LIMIT 1) AS name,
+            ${[
+              seenIn('player_names'),
+              seenIn('votes'),
+              seenIn('pending_votes'),
+              seenIn('map_records'),
+              seenIn('achievements'),
+              seenIn('onboarding_progress'),
+              seenIn('account_links'),
+              seenIn('account_links', 'primary_id'),
+              seenIn('admins'),
+            ].join(' OR ')} AS known`,
+    members
+  );
+  if (!rows[0].known) return null;
+  return rows[0].name || '';
 }
 
 /** Thumbnail of the identity's best map, solo preferred: a solo map (exactly

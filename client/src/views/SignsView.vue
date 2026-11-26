@@ -67,6 +67,7 @@ async function copySrc(src) {
 </script>
 
 <template>
+  <h1 class="visually-hidden">Ditchfest signs</h1>
   <div class="accordion">
     <button
       class="accordion-toggle"

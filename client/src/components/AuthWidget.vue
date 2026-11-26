@@ -45,6 +45,14 @@ const session = useSessionStore();
   border-bottom: 1px solid var(--color-text-bright);
 }
 
+@media (pointer: coarse) {
+  .auth-user {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 760px) {
   .auth-bar {
     position: static;

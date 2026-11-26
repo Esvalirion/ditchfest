@@ -77,6 +77,7 @@ load();
 
 <template>
   <div id="maps-root">
+    <h1 class="visually-hidden">Ditchfest maps</h1>
     <p v-if="state === 'loading'" class="subtitle">Loading…</p>
     <p v-else-if="state === 'error'" class="subtitle">Failed to load maps. Try again later.</p>
     <p v-else-if="state === 'empty'" class="subtitle">The map catalog is syncing. Please check back soon.</p>

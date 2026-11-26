@@ -231,6 +231,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div id="home-root">
+    <h1 class="visually-hidden">Ditchfest Signs: the Ditchfest map hub</h1>
     <!-- Countdown to the next ditchfest: independent of the stats fetch so it
          shows even while the dashboard is loading. -->
     <section class="countdown-card">
@@ -675,6 +676,25 @@ onBeforeUnmount(() => {
   color: var(--color-accent-text);
 }
 
+/* Touch: each top-map row opens its map from anywhere on the row (name
+   link stretched over the <li>), and the mapper row is a 44px target. */
+.top-map {
+  position: relative;
+}
+
+.top-map-name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+@media (pointer: coarse) {
+  .top-map,
+  .top-mapper {
+    min-height: 44px;
+  }
+}
+
 /* --- Fan activities block (between latest edition and chart) ------------ */
 .activities-row {
   margin-bottom: 16px;
@@ -728,6 +748,13 @@ onBeforeUnmount(() => {
   font-size: 0.9rem;
   cursor: pointer;
   transition: border-color var(--transition-fast), color var(--transition-fast);
+}
+
+@media (pointer: coarse) {
+  .activity-tab,
+  .activity-cta {
+    min-height: 44px;
+  }
 }
 
 .activity-tab:hover {

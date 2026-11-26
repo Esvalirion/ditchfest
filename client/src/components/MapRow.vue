@@ -190,6 +190,7 @@ function onThumbError(e) {
    base.css — shared with the other card-row listings and detail pages. */
 
 .map-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -197,12 +198,32 @@ function onThumbError(e) {
   border-bottom: 1px solid var(--color-border-hairline);
 }
 
+/* The whole row opens the map: the name link's ::after covers the row (the
+   row is its containing block, so .map-name's overflow doesn't clip it).
+   Actions, the vote button and (with a mouse) the thumb's preview sit above
+   it and keep their own clicks. */
+.map-name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.row-actions,
+.vote-btn-sm {
+  position: relative;
+  z-index: 1;
+}
+
 .map-row:last-child {
   border-bottom: none;
 }
 
+/* The thumb's zoom preview is a mouse thing; on touch a tap on it simply
+   opens the map like the rest of the row. */
 @media (hover: hover) {
   .map-thumb {
+    position: relative;
+    z-index: 1;
     cursor: zoom-in;
   }
 }
@@ -247,6 +268,12 @@ function onThumbError(e) {
   min-width: 56px;
   padding: 6px 12px;
   font-size: 0.9rem;
+}
+
+@media (pointer: coarse) {
+  .vote-btn-sm {
+    min-height: 44px;
+  }
 }
 
 /* Phones: three icon actions + the vote button next to the name left the

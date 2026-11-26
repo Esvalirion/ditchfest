@@ -433,6 +433,14 @@ watch(() => route.params.mapUid, load, { immediate: true });
   background: var(--color-bg);
 }
 
+@media (pointer: coarse) {
+  .map-link-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
 button.map-link-btn {
   font-family: inherit;
   line-height: inherit;
