@@ -19,6 +19,57 @@ const adding = ref(false);
 const addMsg = ref('');
 const addError = ref(false);
 
+// Fest room: the DITCHFEST club room the in-game plugin shows and joins.
+// Nadeo gives a recreated room a new id; changing it here needs no plugin
+// release (server: services/festRoom.js).
+const festRoom = ref(null); // { club, room, name, isRunning }
+const festClub = ref('');
+const festRoomId = ref('');
+const savingFest = ref(false);
+const festMsg = ref('');
+const festError = ref(false);
+
+async function loadFestRoom() {
+  try {
+    festRoom.value = await api('/api/admin/fest-room');
+    festClub.value = String(festRoom.value.club);
+    festRoomId.value = String(festRoom.value.room);
+  } catch (e) {
+    festError.value = true;
+    festMsg.value = 'Could not load the fest room.';
+  }
+}
+
+function festErrorText(e) {
+  switch (e.message) {
+    case 'bad_ids':
+      return 'Club and room must be positive numbers.';
+    case 'room_not_found':
+      return 'Nadeo has no such room (or tm-api is down). Nothing changed.';
+    case 'settings_not_migrated':
+      return 'Database migration 012 is not applied yet.';
+    default:
+      return 'Error: ' + e.message;
+  }
+}
+
+async function saveFestRoom() {
+  savingFest.value = true;
+  festError.value = false;
+  festMsg.value = 'Checking the room…';
+  try {
+    festRoom.value = await api('/api/admin/fest-room', {
+      body: { club: Number(festClub.value), room: Number(festRoomId.value) },
+    });
+    festMsg.value = 'Saved. The plugin picks it up within a minute.';
+  } catch (e) {
+    festError.value = true;
+    festMsg.value = festErrorText(e);
+  } finally {
+    savingFest.value = false;
+  }
+}
+
 async function load() {
   if (!session.isLoggedIn) {
     state.value = 'unauthenticated';
@@ -29,6 +80,7 @@ async function load() {
     const data = await api('/api/admins');
     admins.value = data.admins || [];
     state.value = 'ready';
+    loadFestRoom();
   } catch (e) {
     if (e.status === 403) state.value = 'forbidden';
     else if (e.status === 401) session.sessionExpired();
@@ -100,6 +152,36 @@ load();
       </div>
 
       <div class="admin-card">
+        <label class="admin-label">Fest room for the in-game plugin (club ID, room ID)</label>
+        <div class="admin-add">
+          <input
+            v-model="festClub"
+            type="text"
+            inputmode="numeric"
+            class="admin-input"
+            placeholder="club, e.g. 52818"
+            aria-label="Club ID"
+            @keydown.enter="saveFestRoom"
+          />
+          <input
+            v-model="festRoomId"
+            type="text"
+            inputmode="numeric"
+            class="admin-input"
+            placeholder="room, e.g. 316252"
+            aria-label="Room ID"
+            @keydown.enter="saveFestRoom"
+          />
+          <button class="auth-btn" :disabled="savingFest" @click="saveFestRoom">Save</button>
+        </div>
+        <div v-if="festRoom" class="fest-room-now">
+          Now: {{ festRoom.name ?? '(name unavailable)' }} · {{ festRoom.club }}/{{ festRoom.room }}
+          <template v-if="festRoom.isRunning != null"> · {{ festRoom.isRunning ? 'running' : 'asleep' }}</template>
+        </div>
+        <div class="admin-msg" :class="{ 'admin-err': festError }">{{ festMsg }}</div>
+      </div>
+
+      <div class="admin-card">
         <label class="admin-label">Add admin by Ubisoft account ID</label>
         <div class="admin-add">
           <input
@@ -161,6 +243,12 @@ load();
 .admin-input {
   flex: 1;
   min-width: 0;
+}
+
+.fest-room-now {
+  margin-top: 10px;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
 }
 
 .admin-list {

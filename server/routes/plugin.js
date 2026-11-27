@@ -7,6 +7,7 @@ const { pool } = require('../db');
 const { castVote, castPendingVote, isPendingVotesReady } = require('../services/votes');
 const { resolveRoom, isInRoom } = require('../services/room');
 const { getFestState } = require('../services/fest');
+const { getFestRoom } = require('../services/festRoom');
 
 const router = Router();
 
@@ -28,22 +29,23 @@ router.get('/plugin/records/:accountId', async (req, res) => {
 });
 
 // GET /api/plugin/room-maps?accountId=X[&club=&room=] — public. The fest room
-// (or another allowed one, see services/room.js resolveRoom) (isRunning,
-// joinLink, serverLogin) and its playlist in play order with name, author,
-// votes and this player's own vote — pending ones included for maps not on
-// the site yet (isOnSite: false).
+// (or another allowed one, see services/room.js resolveRoom) (clubId, roomId,
+// isRunning, joinLink, serverLogin) and its playlist in play order with name,
+// author, votes and this player's own vote — pending ones included for maps
+// not on the site yet (isOnSite: false).
 router.get('/plugin/room-maps', async (req, res) => {
-  const which = resolveRoom(req.query.club, req.query.room);
-  if (!which) return res.status(400).json({ error: 'unknown_room' });
+  let which;
   let result;
   try {
+    which = await resolveRoom(req.query.club, req.query.room);
+    if (!which) return res.status(400).json({ error: 'unknown_room' });
     result = await getRoomMaps(which, req.query.accountId || null);
   } catch (e) {
     console.error('[plugin/room-maps]', String(e));
     return res.status(502).json({ error: 'room_unavailable' });
   }
   if (!result) return res.status(400).json({ error: 'bad_account_id' });
-  res.json(result);
+  res.json({ clubId: which.club, roomId: which.room, ...result });
 });
 
 // POST /api/plugin/vote { token, mapUid, value[, club, room] } — the plugin's
@@ -74,7 +76,7 @@ router.post('/plugin/vote', async (req, res) => {
   if (wantVote) {
     let inRoom;
     try {
-      const which = resolveRoom(club, room);
+      const which = await resolveRoom(club, room);
       if (!which) return res.status(400).json({ error: 'unknown_room' });
       inRoom = await isInRoom(which, mapUid);
     } catch (e) {
@@ -105,12 +107,14 @@ router.get('/plugin/random', async (_req, res) => {
 });
 
 // GET /api/plugin/fest[?isTest=1] — public. Is it fest day (Friday in Moscow),
-// when the next fest starts, and the banner text. Schedule in
+// when the next fest starts, the banner text, and the fest room the plugin
+// joins (clubId, roomId; set in /admin, services/festRoom.js). Schedule in
 // services/fest.js. isTest answers as if today were fest day, so the plugin's
 // banner can be checked any day; it's harmless, the banner is all it changes.
-router.get('/plugin/fest', (req, res) => {
+router.get('/plugin/fest', async (req, res) => {
   const isTest = req.query.isTest === '1' || req.query.isTest === 'true';
-  res.json(getFestState(Date.now(), { isTest }));
+  const { club, room } = await getFestRoom();
+  res.json({ ...getFestState(Date.now(), { isTest }), clubId: club, roomId: room });
 });
 
 /** Openplanet token -> { accountId, displayName }, or null after answering

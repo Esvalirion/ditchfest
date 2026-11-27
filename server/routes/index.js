@@ -18,5 +18,6 @@ router.use('/api', require('./sync'));
 router.use('/api', require('./campaigns'));
 router.use('/api', require('./coauthors'));
 router.use('/api', require('./plugin'));
+router.use('/api', require('./festRoom'));
 
 module.exports = router;

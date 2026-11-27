@@ -9,12 +9,17 @@
 // names come from here, votes wait in pending_votes (services/votes.js) and
 // move over on the first sync that sees the campaign.
 const { TM_API_URL, PLUGIN_ROOMS } = require('../config');
+const { getFestRoom } = require('./festRoom');
 
-/** The room a request asks about: ?club=&room= when that pair is allowed
- *  (config PLUGIN_ROOMS), the fest room when both are absent, else null —
- *  tm-api's Nadeo account isn't a public proxy for any club's rooms. */
-function resolveRoom(club, room) {
-  if (club == null && room == null) return PLUGIN_ROOMS[0];
+/** The room a request asks about: the fest room (services/festRoom.js) when
+ *  club/room are absent or name the fest club — plugin 0.2.x sends its
+ *  hardcoded room id, which goes stale when the fest room is recreated —
+ *  else that pair if it's allowed (config PLUGIN_ROOMS), else null: tm-api's
+ *  Nadeo account isn't a public proxy for any club's rooms. */
+async function resolveRoom(club, room) {
+  const fest = await getFestRoom();
+  if (club == null && room == null) return fest;
+  if (Number(club) === fest.club) return fest;
   return PLUGIN_ROOMS.find((r) => r.club === Number(club) && r.room === Number(room)) || null;
 }
 
