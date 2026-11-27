@@ -616,6 +616,13 @@ CI `docker-compose.yml` на VPS **не синкает**, при правке �
   `activity-cta` (`kind`), `players-show-more`.
 - IP/страну Umami берёт из `CF-Connecting-IP`/`CF-IPCountry` (Cloudflare),
   nginx пробрасывает их как есть.
+- **Фильтр бота zh-CN** (2026-11-27, только на VPS, `umami-setup.sh` его не
+  ставит): бот накручивал до 84% сессий (1 pageview на `/map/<uid>`, случайный
+  screen, CN/HK/SG/US/MX). `map $http_accept_language` в
+  `/etc/nginx/conf.d/umami-bot-filter.conf` + `if` в `location =
+  /stats/api/send` блока `df`: `Accept-Language` с `zh` → `200 {}` без
+  прокси в Umami, отброшенное пишется в `/var/log/nginx/stats-dropped.log`.
+  Вычищенные сессии — бэкапы `/root/umami-backup-zhCN-*` на VPS.
 
 ## Известные грабли
 
